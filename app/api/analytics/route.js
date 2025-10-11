@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
-import { handleGet, requireSession } from "@/app/lib/apiHelpers";
-import { calculateAnalytics, fetchUserHabitsData } from "@/app/lib/analytics/analyticsSummary";
+import { handleGet, requireSession } from "@/lib/apiHelpers";
+import { calculateAnalytics, fetchUserHabitsData } from "@/lib/analytics/analyticsSummary";
 
 const prisma = new PrismaClient();
 
