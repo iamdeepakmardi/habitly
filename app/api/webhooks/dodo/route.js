@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
-import prisma from "../../../../lib/prisma";
-import dodoAPI from "../../../../lib/dodo";
+import dodoAPI from "@/lib/dodo";
+import prisma from "@/lib/prisma";
 
-// Simple in-memory rate limiting (TODO: use Redis in production)
+// Simple in-memory rate limiting (TODO: use Redis )
 const webhookRequests = new Map();
 
 function isRateLimited(ip) {
@@ -49,21 +48,23 @@ export async function POST(req) {
 
     // Verify webhook signature (optional for development)
     const DODO_WEBHOOK_SECRET = process.env.DODO_WEBHOOK_SECRET;
-    
+
     if (signature && DODO_WEBHOOK_SECRET) {
       // Only verify if signature is provided and secret is configured
       if (!dodoAPI.verifyWebhookSignature(body, signature)) {
         console.error("❌ Invalid webhook signature");
-        return new Response("Invalid signature", { 
+        return new Response("Invalid signature", {
           status: 401,
           headers: {
             "Content-Type": "text/plain",
-          }
+          },
         });
       }
       console.log("✅ Webhook signature verified successfully");
     } else {
-      console.log("⚠️ Skipping signature verification (no signature or secret)");
+      console.log(
+        "⚠️ Skipping signature verification (no signature or secret)"
+      );
     }
 
     // Parse the JSON body
@@ -73,11 +74,11 @@ export async function POST(req) {
       console.log("📋 Parsed webhook event:", event);
     } catch (error) {
       console.error("❌ Failed to parse webhook JSON:", error);
-      return new Response("Invalid JSON", { 
+      return new Response("Invalid JSON", {
         status: 400,
         headers: {
           "Content-Type": "text/plain",
-        }
+        },
       });
     }
 
@@ -147,17 +148,17 @@ export async function POST(req) {
     });
   } catch (error) {
     console.error("❌ Webhook processing error:", error);
-    return new Response("Internal server error", { 
+    return new Response("Internal server error", {
       status: 500,
       headers: {
         "Content-Type": "text/plain",
-      }
+      },
     });
   }
 }
 
 async function handleSubscriptionCreated(data) {
-  // Subscription was created (usually during trial)
+  // Subscription was created (trial)
   const subscription = data;
 
   // Find user by subscription ID and update status
@@ -166,7 +167,9 @@ async function handleSubscriptionCreated(data) {
     data: {
       subscriptionStatus: "trialing",
       subscriptionPlan: "pro",
-      subscriptionExpiresAt: subscription.next_billing_date ? new Date(subscription.next_billing_date) : null,
+      subscriptionExpiresAt: subscription.next_billing_date
+        ? new Date(subscription.next_billing_date)
+        : null,
       customerId: subscription.customer?.customer_id,
     },
   });
@@ -180,7 +183,9 @@ async function handleSubscriptionActive(data) {
     data: {
       subscriptionStatus: "active",
       subscriptionPlan: "pro",
-      subscriptionExpiresAt: subscription.next_billing_date ? new Date(subscription.next_billing_date) : null,
+      subscriptionExpiresAt: subscription.next_billing_date
+        ? new Date(subscription.next_billing_date)
+        : null,
       customerId: subscription.customer?.customer_id,
     },
   });
@@ -194,7 +199,9 @@ async function handleSubscriptionOnHold(data) {
     where: { subscriptionId: subscription.subscription_id },
     data: {
       subscriptionStatus: "on_hold",
-      subscriptionExpiresAt: subscription.next_billing_date ? new Date(subscription.next_billing_date) : null,
+      subscriptionExpiresAt: subscription.next_billing_date
+        ? new Date(subscription.next_billing_date)
+        : null,
     },
   });
 }
@@ -208,7 +215,9 @@ async function handleSubscriptionRenewed(data) {
     data: {
       subscriptionStatus: "active",
       subscriptionPlan: "pro",
-      subscriptionExpiresAt: subscription.next_billing_date ? new Date(subscription.next_billing_date) : null,
+      subscriptionExpiresAt: subscription.next_billing_date
+        ? new Date(subscription.next_billing_date)
+        : null,
     },
   });
 }
@@ -221,7 +230,9 @@ async function handleSubscriptionPlanChanged(data) {
     data: {
       subscriptionStatus: "active",
       subscriptionPlan: "pro",
-      subscriptionExpiresAt: subscription.next_billing_date ? new Date(subscription.next_billing_date) : null,
+      subscriptionExpiresAt: subscription.next_billing_date
+        ? new Date(subscription.next_billing_date)
+        : null,
     },
   });
 }
