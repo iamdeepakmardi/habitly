@@ -40,12 +40,16 @@ function validateHabitInput(body) {
 export async function POST(req) {
   const session = await getServerSession(authOptions);
   if (!session) {
-    return new Response(JSON.stringify({ error: "Not authenticated" }), { status: 401 });
+    return new Response(JSON.stringify({ error: "Not authenticated" }), {
+      status: 401,
+    });
   }
   const userEmail = session.user.email;
   const user = await prisma.user.findUnique({ where: { email: userEmail } });
   if (!user) {
-    return new Response(JSON.stringify({ error: "User not found" }), { status: 404 });
+    return new Response(JSON.stringify({ error: "User not found" }), {
+      status: 404,
+    });
   }
   const userId = user.id;
   const url = req.nextUrl?.pathname || "";
@@ -109,7 +113,8 @@ export async function POST(req) {
         status: 400,
       });
     }
-    const { name, description, emoji, tag, color, streak_goal, reminder_time } = body;
+    const { name, description, emoji, tag, color, streak_goal, reminder_time } =
+      body;
     // Check if user exists before creating habit
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
@@ -119,15 +124,19 @@ export async function POST(req) {
     }
 
     // Check subscription limits for free users
-    if (user.subscriptionPlan === 'free') {
+    if (user.subscriptionPlan === "free") {
       const habitCount = await prisma.habit.count({ where: { userId } });
       if (habitCount >= 5) {
-        return new Response(JSON.stringify({ 
-          error: "Free plan limit reached. Upgrade to Pro for unlimited habits.",
-          limitReached: true,
-          currentHabits: habitCount,
-          maxHabits: 5
-        }), { status: 403 });
+        return new Response(
+          JSON.stringify({
+            error:
+              "Free plan limit reached. Upgrade to Pro for unlimited habits.",
+            limitReached: true,
+            currentHabits: habitCount,
+            maxHabits: 5,
+          }),
+          { status: 403 }
+        );
       }
     }
     const habit = await prisma.habit.create({
@@ -161,7 +170,9 @@ export async function GET(req) {
   const userEmail = session.user.email;
   const user = await prisma.user.findUnique({ where: { email: userEmail } });
   if (!user) {
-    return new Response(JSON.stringify({ error: "User not found" }), { status: 404 });
+    return new Response(JSON.stringify({ error: "User not found" }), {
+      status: 404,
+    });
   }
   const userId = user.id;
   const url = req.nextUrl?.pathname || "";
@@ -214,30 +225,56 @@ export async function GET(req) {
           select: { completion_date: true },
           orderBy: { completion_date: "asc" },
         });
-        allCompletions.push(...completions.map(c => c.completion_date));
+        allCompletions.push(...completions.map((c) => c.completion_date));
         // Streak calculation - count consecutive days from most recent completion backwards
         let streak = 0;
         if (completions.length > 0) {
           const dates = completions
             .map((d) => new Date(d.completion_date).toISOString().slice(0, 10))
             .sort((a, b) => b.localeCompare(a)); // Sort descending (most recent first)
-          
-          // Start from the most recent completion date
-          let currentDate = new Date(dates[0]);
-          currentDate.setUTCHours(0, 0, 0, 0);
-          
-          // Count consecutive days backwards
-          for (let i = 0; i < dates.length; i++) {
-            const expectedDate = new Date(currentDate);
-            expectedDate.setUTCDate(currentDate.getUTCDate() - i);
-            const expectedDateStr = expectedDate.toISOString().slice(0, 10);
-            
-            if (dates[i] === expectedDateStr) {
-              streak++;
-            } else {
-              break; // Streak broken
+
+          const today = new Date();
+          today.setUTCHours(0, 0, 0, 0);
+          const todayStr = today.toISOString().slice(0, 10);
+
+          const yesterday = new Date(today);
+          yesterday.setUTCDate(today.getUTCDate() - 1);
+          const yesterdayStr = yesterday.toISOString().slice(0, 10);
+
+          // Check if completed today or yesterday to maintain streak
+          const completedToday = dates.includes(todayStr);
+          const completedYesterday = dates.includes(yesterdayStr);
+
+          if (completedToday) {
+            // Start counting from today
+            let currentDate = new Date(today);
+            for (let i = 0; i < dates.length; i++) {
+              const expectedDate = new Date(currentDate);
+              expectedDate.setUTCDate(currentDate.getUTCDate() - i);
+              const expectedDateStr = expectedDate.toISOString().slice(0, 10);
+
+              if (dates.includes(expectedDateStr)) {
+                streak++;
+              } else {
+                break; // Streak broken
+              }
+            }
+          } else if (completedYesterday) {
+            // Start counting from yesterday
+            let currentDate = new Date(yesterday);
+            for (let i = 0; i < dates.length; i++) {
+              const expectedDate = new Date(currentDate);
+              expectedDate.setUTCDate(currentDate.getUTCDate() - i);
+              const expectedDateStr = expectedDate.toISOString().slice(0, 10);
+
+              if (dates.includes(expectedDateStr)) {
+                streak++;
+              } else {
+                break; // Streak broken
+              }
             }
           }
+          // If neither today nor yesterday was completed, streak is 0
         }
         if (streak > 1) currentStreaks++;
         if (!firstHabitDate || habit.created_at < firstHabitDate) {
@@ -249,28 +286,39 @@ export async function GET(req) {
       now.setUTCHours(0, 0, 0, 0);
       const weekAgo = new Date(now);
       weekAgo.setUTCDate(now.getUTCDate() - 6);
-      const completionsThisWeek = allCompletions.filter(date => {
+      const completionsThisWeek = allCompletions.filter((date) => {
         const d = new Date(date);
         return d >= weekAgo && d <= now;
       });
       // Number of possible completions this week
       const possibleCompletions = habits.length * 7;
-      const completionRate = possibleCompletions > 0 ? Math.round((completionsThisWeek.length / possibleCompletions) * 100) : 0;
+      const completionRate =
+        possibleCompletions > 0
+          ? Math.round((completionsThisWeek.length / possibleCompletions) * 100)
+          : 0;
       // Days Tracked
       let daysTracked = 0;
       if (firstHabitDate) {
         const first = new Date(firstHabitDate);
         first.setUTCHours(0, 0, 0, 0);
-        daysTracked = Math.max(1, Math.floor((now - first) / (1000 * 60 * 60 * 24)) + 1);
+        daysTracked = Math.max(
+          1,
+          Math.floor((now - first) / (1000 * 60 * 60 * 24)) + 1
+        );
       }
-      return new Response(JSON.stringify({
-        activeHabits: habits.length,
-        currentStreaks,
-        completionRate,
-        daysTracked,
-      }), { status: 200 });
+      return new Response(
+        JSON.stringify({
+          activeHabits: habits.length,
+          currentStreaks,
+          completionRate,
+          daysTracked,
+        }),
+        { status: 200 }
+      );
     } catch (e) {
-      return new Response(JSON.stringify({ error: e.message }), { status: 500 });
+      return new Response(JSON.stringify({ error: e.message }), {
+        status: 500,
+      });
     }
   }
 
@@ -283,16 +331,16 @@ export async function GET(req) {
     // Get all completions for this user in one query
     const allCompletions = await prisma.habitCompletion.findMany({
       where: { userId },
-      select: { 
-        habitId: true, 
-        completion_date: true 
+      select: {
+        habitId: true,
+        completion_date: true,
       },
-      orderBy: { completion_date: "asc" }
+      orderBy: { completion_date: "asc" },
     });
 
     // Group completions by habitId for efficient lookup
     const completionsByHabit = {};
-    allCompletions.forEach(completion => {
+    allCompletions.forEach((completion) => {
       if (!completionsByHabit[completion.habitId]) {
         completionsByHabit[completion.habitId] = [];
       }
@@ -310,37 +358,66 @@ export async function GET(req) {
           const dates = completionDates
             .map((d) => new Date(d).toISOString().slice(0, 10))
             .sort((a, b) => b.localeCompare(a)); // Sort descending (most recent first)
-          
-          // Start from the most recent completion date
-          let currentDate = new Date(dates[0]);
-          currentDate.setUTCHours(0, 0, 0, 0);
-          
-          // Count consecutive days backwards
-          for (let i = 0; i < dates.length; i++) {
-            const expectedDate = new Date(currentDate);
-            expectedDate.setUTCDate(currentDate.getUTCDate() - i);
-            const expectedDateStr = expectedDate.toISOString().slice(0, 10);
-            
-            if (dates[i] === expectedDateStr) {
-              streak++;
-            } else {
-              break; // Streak broken
+
+          const today = new Date();
+          today.setUTCHours(0, 0, 0, 0);
+          const todayStr = today.toISOString().slice(0, 10);
+
+          const yesterday = new Date(today);
+          yesterday.setUTCDate(today.getUTCDate() - 1);
+          const yesterdayStr = yesterday.toISOString().slice(0, 10);
+
+          // Check if completed today or yesterday to maintain streak
+          const completedToday = dates.includes(todayStr);
+          const completedYesterday = dates.includes(yesterdayStr);
+
+          if (completedToday) {
+            // Start counting from today
+            let currentDate = new Date(today);
+            for (let i = 0; i < dates.length; i++) {
+              const expectedDate = new Date(currentDate);
+              expectedDate.setUTCDate(currentDate.getUTCDate() - i);
+              const expectedDateStr = expectedDate.toISOString().slice(0, 10);
+
+              if (dates.includes(expectedDateStr)) {
+                streak++;
+              } else {
+                break; // Streak broken
+              }
+            }
+          } else if (completedYesterday) {
+            // Start counting from yesterday
+            let currentDate = new Date(yesterday);
+            for (let i = 0; i < dates.length; i++) {
+              const expectedDate = new Date(currentDate);
+              expectedDate.setUTCDate(currentDate.getUTCDate() - i);
+              const expectedDateStr = expectedDate.toISOString().slice(0, 10);
+
+              if (dates.includes(expectedDateStr)) {
+                streak++;
+              } else {
+                break; // Streak broken
+              }
             }
           }
+          // If neither today nor yesterday was completed, streak is 0
         }
 
         // Progress to goal (completions / streak_goal)
         const progressToGoal = `${completionDates.length} / ${habit.streak_goal} days`;
 
         // Completion percent (capped at 100%)
-        const completionPercent = Math.min(100, Math.round((completionDates.length / habit.streak_goal) * 100));
+        const completionPercent = Math.min(
+          100,
+          Math.round((completionDates.length / habit.streak_goal) * 100)
+        );
 
         // Check if completed today
         const today = new Date();
         today.setUTCHours(0, 0, 0, 0);
         const todayStr = today.toISOString().slice(0, 10);
-        const isCompletedToday = completionDates.some(date => 
-          new Date(date).toISOString().slice(0, 10) === todayStr
+        const isCompletedToday = completionDates.some(
+          (date) => new Date(date).toISOString().slice(0, 10) === todayStr
         );
 
         return {
