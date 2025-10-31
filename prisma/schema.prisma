@@ -10,7 +10,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// User model for NeonTech Auth (minimal, extend as needed)
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -24,23 +23,22 @@ model User {
   sessions           Session[]
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
-  // Subscription fields for DodoPayments
+  // Subscription fields
   subscriptionStatus   String      @default("free") // free, trialing, active, canceled, past_due
   subscriptionPlan     String      @default("free") // free, pro
   subscriptionExpiresAt DateTime?
   subscriptionId       String?
-  customerId           String? // DodoPayments customer ID
+  customerId           String?
 }
 
-// Habits table
 model Habit {
   id            String           @id @default(uuid())
   user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId        String
   name          String
   description   String?
-  emoji         String           // New: emoji for the habit
-  tag           String           // New: tag/category for the habit
+  emoji         String          
+  tag           String           
   color         String?          @db.VarChar(20)
   streak_goal   Int              @default(21)
   reminder_time DateTime?
@@ -50,7 +48,6 @@ model Habit {
   reminders     HabitReminder[]
 }
 
-// Habit Completions
 model HabitCompletion {
   id             String   @id @default(uuid())
   habit          Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
@@ -62,7 +59,6 @@ model HabitCompletion {
   @@unique([habitId, userId, completion_date])
 }
 
-// Habit Reminders
 model HabitReminder {
   id           String   @id @default(uuid())
   habit        Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
